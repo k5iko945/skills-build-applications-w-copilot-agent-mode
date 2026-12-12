@@ -28,22 +28,24 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep route components responsible for rendering and user-visible loading, empty, success, and error states. Use the shared frontend API client for relative `/api` requests; keep request construction and fetch behavior out of individual components.
+- Logic tier decision: Keep HTTP handling in Express routes and capability behavior in explicit services. Validate request input at the API boundary and return deliberate 4xx responses for invalid or missing resources; do not add authentication in this exercise.
+- Data tier decision: Enforce required fields and references in Mongoose schemas, and use the shared database configuration. Seed stable demo records with upserts, preserve unrelated records, and reconcile a seeded user's membership when their demo team changes.
+- Activity tracking approach: Validate activity type, positive minutes, and well-formed IDs, then confirm the referenced user and team exist before writing. Store those references and submitted activity fields, calculate points from minutes at one point per minute, and assign the occurrence timestamp on creation.
+- Team management approach: List teams with their submitted names, mascots, and members. Create teams with the submitted name and mascot, default omitted members to an empty list, and reject a missing name with `400`.
+- Leaderboard approach: Include teams with zero activity points, total each team's activity points, sort highest total first, and assign ranks starting at 1.
+- Workout suggestions approach: Find the user by email, prefer workouts matching their fitness goal, and use recent activity as a fallback or additional matching signal. Explain the selected match in each suggestion's reason; return a deliberate 4xx when the user does not exist.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run these commands from the repository root. Contract-test failures indicate the named tier is not meeting its behavior contract; build failures indicate a compile or production-bundle problem.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+| Tier/check | Command | What a failure indicates | Baseline result |
+| --- | --- | --- | --- |
+| Data contract | `npm run test:data --prefix octofit-tracker/backend` | Missing schema validation or incorrect/non-idempotent seed behavior. | 4 failed, 1 passed: required fields were not enforced for User, Team, Activity, or Workout; seed preservation/idempotency passed. |
+| API contract | `npm run test:api --prefix octofit-tracker/backend` | Route status codes, validation, persistence, aggregation, or recommendation behavior violates the API contract. | 4 failed: activity and team POST returned `501`; leaderboard was empty; workout suggestions returned a non-matching first result. |
+| Presentation contract | `npm test --prefix octofit-tracker/frontend` | A route is missing fetched-data rendering or accessible loading, empty, or error states, or does not request the expected API path. | 15 failed: all routes still rendered placeholder content instead of the contract states/data or expected workout request. |
+| Backend build | `npm run build --prefix octofit-tracker/backend` | Backend TypeScript does not type-check. | Passed. |
+| Frontend build | `npm run build --prefix octofit-tracker/frontend` | Frontend TypeScript or Vite production build fails. | Passed. |
+
+After each implementation tier, rerun its contract command before proceeding. Once all three tier contracts pass, rerun both builds to verify the integrated application still compiles.
